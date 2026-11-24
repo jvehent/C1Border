@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">x64</Platform>
+    <ProjectGuid>{6F5D728A-24F5-4D1B-96DA-75D85D0E7C91}</ProjectGuid>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>C1Border.Tests</RootNamespace>
+    <AssemblyName>C1Border.Tests</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <LangVersion>7.3</LangVersion>
+    <HasNet472RefAssemblies Condition="Exists('$(MSBuildProgramFiles32)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.2\mscorlib.dll')">true</HasNet472RefAssemblies>
+    <FrameworkPathOverride Condition=" '$(HasNet472RefAssemblies)' != 'true' ">$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319</FrameworkPathOverride>
+    <PhaseOnePluginDllPath Condition="Exists('..\..\lib\PhaseOne.Plugin.dll')">..\..\lib\PhaseOne.Plugin.dll</PhaseOnePluginDllPath>
+    <PhaseOnePluginDllPath Condition=" '$(PhaseOnePluginDllPath)' == '' ">C:\Program Files\Capture One\Capture One\PluginHost\PhaseOne.Plugin.dll</PhaseOnePluginDllPath>
+  </PropertyGroup>
+
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|x64' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <WarningLevel>4</WarningLevel>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|x64' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <WarningLevel>4</WarningLevel>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="PhaseOne.Plugin, Version=1.0.0.0, Culture=neutral, PublicKeyToken=45b76d0ca35b690a, processorArchitecture=AMD64">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>$(PhaseOnePluginDllPath)</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="PresentationCore" Condition=" '$(HasNet472RefAssemblies)' == 'true' " />
+    <Reference Include="PresentationCore" Condition=" '$(HasNet472RefAssemblies)' != 'true' ">
+      <HintPath>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319\WPF\PresentationCore.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="WindowsBase" Condition=" '$(HasNet472RefAssemblies)' == 'true' " />
+    <Reference Include="WindowsBase" Condition=" '$(HasNet472RefAssemblies)' != 'true' ">
+      <HintPath>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319\WPF\WindowsBase.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\C1Border\C1Border.csproj">
+      <Project>{9E6B2D47-4A39-4F7C-B3D1-87C6C4A0D5B2}</Project>
+      <Name>C1Border</Name>
+    </ProjectReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

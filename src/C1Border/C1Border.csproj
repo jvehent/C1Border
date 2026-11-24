@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">x64</Platform>
+    <ProjectGuid>{9E6B2D47-4A39-4F7C-B3D1-87C6C4A0D5B2}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>C1Border</RootNamespace>
+    <AssemblyName>C1Border</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <LangVersion>7.3</LangVersion>
+    <!-- Fallback to system .NET Framework 4.x runtime assemblies if the 4.7.2 Targeting Pack is not installed -->
+    <HasNet472RefAssemblies Condition="Exists('$(MSBuildProgramFiles32)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.7.2\mscorlib.dll')">true</HasNet472RefAssemblies>
+    <FrameworkPathOverride Condition=" '$(HasNet472RefAssemblies)' != 'true' ">$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319</FrameworkPathOverride>
+    <PhaseOnePluginDllPath Condition="Exists('..\..\lib\PhaseOne.Plugin.dll')">..\..\lib\PhaseOne.Plugin.dll</PhaseOnePluginDllPath>
+    <PhaseOnePluginDllPath Condition=" '$(PhaseOnePluginDllPath)' == '' ">C:\Program Files\Capture One\Capture One\PluginHost\PhaseOne.Plugin.dll</PhaseOnePluginDllPath>
+  </PropertyGroup>
+
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|x64' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <PlatformTarget>x64</PlatformTarget>
+    <StartAction>Program</StartAction>
+    <StartProgram>C:\Program Files\Capture One\Capture One\CaptureOne.exe</StartProgram>
+    <StartArguments>\DevMode</StartArguments>
+  </PropertyGroup>
+
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|x64' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="PhaseOne.Plugin, Version=1.0.0.0, Culture=neutral, PublicKeyToken=45b76d0ca35b690a, processorArchitecture=AMD64">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>$(PhaseOnePluginDllPath)</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="PresentationCore" Condition=" '$(HasNet472RefAssemblies)' == 'true' " />
+    <Reference Include="PresentationCore" Condition=" '$(HasNet472RefAssemblies)' != 'true' ">
+      <HintPath>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319\WPF\PresentationCore.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="WindowsBase" Condition=" '$(HasNet472RefAssemblies)' == 'true' " />
+    <Reference Include="WindowsBase" Condition=" '$(HasNet472RefAssemblies)' != 'true' ">
+      <HintPath>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319\WPF\WindowsBase.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="C1BorderPlugin.cs" />
+    <Compile Include="Models\BorderOptions.cs" />
+    <Compile Include="Models\ColorParser.cs" />
+    <Compile Include="Models\SettingsKeys.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Services\BorderGeometry.cs" />
+    <Compile Include="Services\BorderImageProcessor.cs" />
+    <Compile Include="Services\SettingsStore.cs" />
+    <Compile Include="Services\SettingsUiBuilder.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="manifest.xml">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="icon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="actionIcon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

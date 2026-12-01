@@ -1,9 +1,9 @@
 <settings>
   <id>com.c1border.plugin</id>
   <name>C1Border</name>
-  <description>Adds customizable solid borders and optional aspect-ratio framing via Capture One Publish or Export Recipe Open With post-processing.</description>
+  <description>Adds customizable solid borders, aspect-ratio framing, text/logo watermarks, and an interactive live preview window via Capture One Publish or Export Recipe Open With.</description>
   <manufacturer>C1Border</manufacturer>
   <entryPoint>C1BorderPlugin</entryPoint>
-  <version>1.0.0</version>
+  <version>1.1.0</version>
   <supportUrl>https://github.com/jvehent/C1Border</supportUrl>
 </settings>

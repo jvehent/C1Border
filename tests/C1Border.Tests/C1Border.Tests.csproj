@@ -46,9 +46,19 @@
       <HintPath>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319\WPF\PresentationCore.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="PresentationFramework" Condition=" '$(HasNet472RefAssemblies)' == 'true' " />
+    <Reference Include="PresentationFramework" Condition=" '$(HasNet472RefAssemblies)' != 'true' ">
+      <HintPath>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319\WPF\PresentationFramework.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="WindowsBase" Condition=" '$(HasNet472RefAssemblies)' == 'true' " />
     <Reference Include="WindowsBase" Condition=" '$(HasNet472RefAssemblies)' != 'true' ">
       <HintPath>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319\WPF\WindowsBase.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="System.Xaml" Condition=" '$(HasNet472RefAssemblies)' == 'true' " />
+    <Reference Include="System.Xaml" Condition=" '$(HasNet472RefAssemblies)' != 'true' ">
+      <HintPath>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319\System.Xaml.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System" />

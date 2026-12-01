@@ -12,8 +12,9 @@ namespace C1Border.Services
     {
         public static IEnumerable<ElementsGroup> BuildPublishActionSettings(BorderOptions options)
         {
-            var elements = new List<Element>
+            var borderElements = new Element[]
             {
+                BuildPublishPreviewGroup(options),
                 BuildSizeGroup(options),
                 BuildColorGroup(options),
                 BuildPublishOutputGroup(options)
@@ -21,14 +22,15 @@ namespace C1Border.Services
 
             return new[]
             {
-                new ElementsGroup(SettingsKeys.BorderTabId, "Border", elements.ToArray())
+                new ElementsGroup(SettingsKeys.BorderTabId, "Border", borderElements)
             };
         }
 
         public static IEnumerable<ElementsGroup> BuildPluginPreferencesSettings(BorderOptions options)
         {
-            var elements = new List<Element>
+            var borderElements = new Element[]
             {
+                BuildPreferencesPreviewGroup(options),
                 BuildSizeGroup(options),
                 BuildColorGroup(options),
                 BuildPreferencesOutputGroup(options)
@@ -36,7 +38,7 @@ namespace C1Border.Services
 
             return new[]
             {
-                new ElementsGroup(SettingsKeys.BorderTabId, "Border Settings", elements.ToArray())
+                new ElementsGroup(SettingsKeys.BorderTabId, "Border & Preview", borderElements)
             };
         }
 
@@ -132,6 +134,36 @@ namespace C1Border.Services
             {
                 result.AddError(key, $"Enter a number between 0 and {maxAllowed:0} ({unitLabel}).");
             }
+        }
+
+        private static ItemsGroup BuildPublishPreviewGroup(BorderOptions options)
+        {
+            var items = new Item[]
+            {
+                new BoolItem(SettingsKeys.ShowPreviewBeforeExport, "Show interactive preview before saving", options.ShowPreviewBeforeExport)
+                {
+                    InformativeText = "Opens a live preview window with your rendered photo(s) so you can inspect and fine-tune borders and C1Border watermarks before saving."
+                }
+            };
+
+            return new ItemsGroup(SettingsKeys.PreviewGroupId, "Preview", items);
+        }
+
+        private static ItemsGroup BuildPreferencesPreviewGroup(BorderOptions options)
+        {
+            var items = new Item[]
+            {
+                new ButtonItem(SettingsKeys.OpenPreviewButton, "Open Live Preview Window...")
+                {
+                    InformativeText = "Launch the interactive preview window to visually configure borders and watermarks."
+                },
+                new BoolItem(SettingsKeys.ShowPreviewBeforeExport, "Show interactive preview before saving", options.ShowPreviewBeforeExport)
+                {
+                    InformativeText = "When enabled, Publish and Export Recipe (Open With) display the live preview window on the actual rendered photo(s) before committing output."
+                }
+            };
+
+            return new ItemsGroup(SettingsKeys.PreviewGroupId, "Live Preview", items);
         }
 
         private static ItemsGroup BuildSizeGroup(BorderOptions options)
@@ -281,11 +313,11 @@ namespace C1Border.Services
             {
                 new LabelItem(SettingsKeys.InfoLabel, "Usage")
                 {
-                    Value = "These settings are used automatically when C1Border is chosen in an Export Recipe's 'Open With' dropdown, and act as defaults for Publish > Export with Border."
+                    Value = "These settings are used automatically when C1Border is chosen in an Export Recipe's 'Open With' dropdown, and act as defaults for Publish > Export with Border. Watermark settings are configured inside the Live Preview Window."
                 },
                 new BoolItem(SettingsKeys.OpenWithInPlace, "Modify Export Recipe files in-place", options.OpenWithInPlace)
                 {
-                    InformativeText = "When enabled, Open With adds the border directly to the exported file. When disabled, it saves a copy with the filename suffix."
+                    InformativeText = "When enabled, Open With adds the border/watermark directly to the exported file. When disabled, it saves a copy with the filename suffix."
                 }
             };
 
@@ -306,7 +338,7 @@ namespace C1Border.Services
 
             items.Add(new ButtonItem(SettingsKeys.ResetDefaultsButton, "Reset to Defaults")
             {
-                InformativeText = "Restore all border settings to their initial values."
+                InformativeText = "Restore all border and watermark settings to their initial values."
             });
 
             return new ItemsGroup(SettingsKeys.OutputGroupId, "Export Recipe (Open With) & Quality", items.ToArray());

@@ -17,18 +17,25 @@ namespace C1Border
         ISettingsPlugin
     {
         private readonly SettingsStore _settingsStore;
+        private readonly IPreviewService _previewService;
         private readonly PluginAction _publishAction;
         private readonly PluginAction _openWithAction;
         private BorderOptions _preferencesCache;
 
         public C1BorderPlugin()
-            : this(new SettingsStore())
+            : this(new SettingsStore(), new WpfPreviewService())
         {
         }
 
         public C1BorderPlugin(SettingsStore settingsStore)
+            : this(settingsStore, new WpfPreviewService())
+        {
+        }
+
+        public C1BorderPlugin(SettingsStore settingsStore, IPreviewService previewService)
         {
             _settingsStore = settingsStore ?? throw new ArgumentNullException(nameof(settingsStore));
+            _previewService = previewService ?? new WpfPreviewService();
             _preferencesCache = _settingsStore.Load();
 
             var actionIcon = TryLoadActionIcon();
@@ -71,6 +78,15 @@ namespace C1Border
             if (files.Length == 0)
                 throw new PluginException("No files were provided to C1Border.");
 
+            foreach (var sourceFile in files)
+            {
+                if (!BorderImageProcessor.IsSupportedExtension(sourceFile))
+                {
+                    throw new PluginException(
+                        $"Unsupported file format '{Path.GetExtension(sourceFile)}' for '{Path.GetFileName(sourceFile)}'. Please select JPEG, PNG, or TIFF in the Format tab.");
+                }
+            }
+
             var defaults = _settingsStore.Load();
             var options = BorderOptions.FromSettingsDictionary(argPluginTask.Settings, defaults);
 
@@ -86,8 +102,35 @@ namespace C1Border
                 throw new PluginException("Please select an output folder in the Border tab.");
 
             outputFolder = Path.GetFullPath(outputFolder);
+            options.OutputFolder = outputFolder;
+
+            if (options.ShowPreviewBeforeExport)
+            {
+                if (argProgress != null && argProgress(0, files.Length, "Opening live preview window..."))
+                    throw new PluginOperationCancelled();
+
+                var previewResult = _previewService.ShowPreview(
+                    options,
+                    PreviewSessionMode.ExportConfirm,
+                    files,
+                    "C1Border — Publish Preview");
+
+                if (!previewResult.Confirmed)
+                    throw new PluginOperationCancelled();
+
+                options = previewResult.Options ?? options;
+                if (previewResult.SaveAsDefaults)
+                {
+                    var toSave = options.Clone();
+                    toSave.OpenWithInPlace = defaults.OpenWithInPlace;
+                    _settingsStore.Save(toSave);
+                    _preferencesCache = toSave.Clone();
+                    defaults = toSave;
+                }
+            }
+
             Directory.CreateDirectory(outputFolder);
-            Console.Out.WriteLine($"[C1Border] Publish starting: {files.Length} file(s) -> '{outputFolder}' (mode={options.Mode}, unit={options.Unit}, color={options.ResolveBorderColor().ToHex()})");
+            Console.Out.WriteLine($"[C1Border] Publish starting: {files.Length} file(s) -> '{outputFolder}' (mode={options.Mode}, unit={options.Unit}, color={options.ResolveBorderColor().ToHex()}, watermark={options.WatermarkMode})");
 
             // Remember last-used output folder for convenience
             if (!string.Equals(defaults.OutputFolder, outputFolder, StringComparison.OrdinalIgnoreCase))
@@ -103,14 +146,8 @@ namespace C1Border
                 string sourceFile = files[i];
                 string fileName = Path.GetFileName(sourceFile);
 
-                if (argProgress != null && argProgress(i, total, $"Adding border to {fileName} ({i + 1}/{total})..."))
+                if (argProgress != null && argProgress(i, total, $"Rendering {fileName} ({i + 1}/{total})..."))
                     throw new PluginOperationCancelled();
-
-                if (!BorderImageProcessor.IsSupportedExtension(sourceFile))
-                {
-                    throw new PluginException(
-                        $"Unsupported file format '{Path.GetExtension(sourceFile)}' for '{fileName}'. Please select JPEG, PNG, or TIFF in the Format tab.");
-                }
 
                 string destinationPath = ResolveDestinationPath(
                     outputFolder,
@@ -132,11 +169,11 @@ namespace C1Border
                 }
                 catch (Exception ex)
                 {
-                    throw new PluginException($"Failed to add border to '{fileName}': {ex.Message}");
+                    throw new PluginException($"Failed to process '{fileName}': {ex.Message}");
                 }
             }
 
-            argProgress?.Invoke(total, total, $"Exported {total} bordered image(s).");
+            argProgress?.Invoke(total, total, $"Exported {total} image(s).");
 
             var resultUri = new Uri(outputFolder);
             var message = total == 1
@@ -180,9 +217,41 @@ namespace C1Border
             if (files.Length == 0)
                 return new PluginActionOpenWithResult(true);
 
+            foreach (var sourceFile in files)
+            {
+                if (!BorderImageProcessor.IsSupportedExtension(sourceFile))
+                {
+                    throw new PluginException(
+                        $"C1Border supports JPEG, PNG, and TIFF exports, but received '{Path.GetFileName(sourceFile)}'. Please set your Export Recipe format to JPEG, PNG, or TIFF.");
+                }
+            }
+
             // Always reload persisted settings because Capture One plugin host invocations may be stateless.
             var options = _settingsStore.Load();
-            Console.Out.WriteLine($"[C1Border] OpenWith starting: {files.Length} file(s) (inPlace={options.OpenWithInPlace}, mode={options.Mode}, unit={options.Unit}, color={options.ResolveBorderColor().ToHex()})");
+
+            if (options.ShowPreviewBeforeExport)
+            {
+                if (argProgress != null && argProgress(0, files.Length, "Opening live preview window..."))
+                    throw new PluginOperationCancelled();
+
+                var previewResult = _previewService.ShowPreview(
+                    options,
+                    PreviewSessionMode.ExportConfirm,
+                    files,
+                    "C1Border — Export Recipe Preview");
+
+                if (!previewResult.Confirmed)
+                    throw new PluginOperationCancelled();
+
+                options = previewResult.Options ?? options;
+                if (previewResult.SaveAsDefaults)
+                {
+                    _settingsStore.Save(options);
+                    _preferencesCache = options.Clone();
+                }
+            }
+
+            Console.Out.WriteLine($"[C1Border] OpenWith starting: {files.Length} file(s) (inPlace={options.OpenWithInPlace}, mode={options.Mode}, unit={options.Unit}, color={options.ResolveBorderColor().ToHex()}, watermark={options.WatermarkMode})");
 
             int total = files.Length;
             for (int i = 0; i < total; i++)
@@ -190,14 +259,8 @@ namespace C1Border
                 string sourceFile = files[i];
                 string fileName = Path.GetFileName(sourceFile);
 
-                if (argProgress != null && argProgress(i, total, $"Adding border to {fileName} ({i + 1}/{total})..."))
+                if (argProgress != null && argProgress(i, total, $"Rendering {fileName} ({i + 1}/{total})..."))
                     throw new PluginOperationCancelled();
-
-                if (!BorderImageProcessor.IsSupportedExtension(sourceFile))
-                {
-                    throw new PluginException(
-                        $"C1Border supports JPEG, PNG, and TIFF exports, but received '{fileName}'. Please set your Export Recipe format to JPEG, PNG, or TIFF.");
-                }
 
                 string destinationPath;
                 if (options.OpenWithInPlace)
@@ -225,11 +288,11 @@ namespace C1Border
                 }
                 catch (Exception ex)
                 {
-                    throw new PluginException($"Failed to add border to '{fileName}': {ex.Message}");
+                    throw new PluginException($"Failed to process '{fileName}': {ex.Message}");
                 }
             }
 
-            argProgress?.Invoke(total, total, $"Added border to {total} image(s).");
+            argProgress?.Invoke(total, total, $"Processed {total} image(s).");
             return new PluginActionOpenWithResult(true);
         }
 
@@ -332,13 +395,33 @@ namespace C1Border
 
         public bool HandleEvent(SettingsEvent argSettingsEvent, Item argItem)
         {
-            if (argSettingsEvent == SettingsEvent.ButtonClick &&
-                argItem is ButtonItem button &&
-                button.Id == SettingsKeys.ResetDefaultsButton)
+            if (argSettingsEvent != SettingsEvent.ButtonClick || !(argItem is ButtonItem button))
+                return false;
+
+            if (button.Id == SettingsKeys.ResetDefaultsButton)
             {
                 _preferencesCache = BorderOptions.CreateDefault();
                 _settingsStore.Save(_preferencesCache);
                 return true;
+            }
+
+            if (button.Id == SettingsKeys.OpenPreviewButton)
+            {
+                _preferencesCache = _settingsStore.Load();
+                var result = _previewService.ShowPreview(
+                    _preferencesCache,
+                    PreviewSessionMode.Preferences,
+                    Array.Empty<string>(),
+                    "C1Border — Live Border & Watermark Preview");
+
+                if (result.Confirmed && result.Options != null)
+                {
+                    _preferencesCache = result.Options.Clone();
+                    _settingsStore.Save(_preferencesCache);
+                    return true;
+                }
+
+                return false;
             }
 
             return false;

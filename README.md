@@ -1,28 +1,36 @@
 # C1Border
 
-A Capture One plugin for Windows that adds customizable solid borders and optional aspect-ratio framing to exported images, while preserving 8-bit/16-bit depth, DPI, ICC color profiles, and EXIF/IPTC/XMP metadata.
+A Capture One plugin for Windows that adds customizable solid borders, aspect-ratio framing, text/image watermarks, and an interactive live preview window to exported images — while preserving 8-bit/16-bit depth, DPI, ICC color profiles, and EXIF/IPTC/XMP metadata.
 
 ## How It Integrates with Capture One
 
-Capture One's Plugin SDK does not allow injecting a custom UI section directly into the built-in Export panel, so **C1Border** supports both native Capture One plugin workflows:
+Capture One's Plugin SDK does not allow embedding a custom image canvas directly inside Capture One's Export or Publish dialogs, so **C1Border** pairs both native Capture One plugin workflows with a dedicated interactive **WPF Live Preview & Adjust window**:
 
 1. **Publish → Export with Border…** (`IPublishingPlugin` + `IVariantProcessing` + `IActionSettings`)
    - Select one or more images, then go to **File → Publish → Export with Border…** (or right-click → **Publish → Export with Border…**).
-   - Capture One opens its native variant processing dialog, giving you full access to Capture One's built-in **Format, Scale/Size, Resolution, Color Profile, Crop, Output Sharpening, and Metadata** controls alongside C1Border's **Border** tab.
-   - Configure border thickness, color, aspect ratio, output folder, suffix, and JPEG quality directly in the **Border** tab.
+   - Capture One opens its native variant processing dialog alongside C1Border's **Border** tab.
+   - When **Show interactive preview before saving** is checked (default), Capture One renders the actual edited photo(s) and C1Border opens its live preview window so you can inspect and fine-tune borders and C1Border watermarks before clicking **Export** (or **Cancel Export** without writing any output files).
 
 2. **Native Export Recipe → Open With → C1Border: Add Border** (`IOpenWithPlugin` + `ISettingsPlugin`)
    - In Capture One's standard **Export** dialog, choose **C1Border: Add Border** in your Export Recipe's **Open With** dropdown (supports JPEG, PNG, and TIFF recipes).
-   - Capture One exports using all of your normal Export Recipe settings (naming, subfolders, scale, format, quality, sharpening), then automatically hands the exported files to C1Border to add the border in-place (or as a suffixed copy).
-   - Configure the border settings used by Export Recipes in **Edit → Preferences → Plugins → C1Border**.
+   - Configure defaults or click **Open Live Preview Window…** in **Edit → Preferences → Plugins → C1Border** to design your border and watermark preset live against a built-in sample photo (Landscape / Portrait / Square) or any local image file.
+   - If **Show interactive preview before saving** is enabled, the preview window also opens on the real exported image(s) (including any Capture One built-in watermark) before applying C1Border's border/watermark.
 
 ## Features
 
-- **Border sizing**: Uniform border or independent Top / Bottom / Left / Right margins (e.g., gallery/Polaroid mats) in `% of Long Edge`, `% of Short Edge`, or exact `Pixels (px)`.
-- **Canvas aspect ratio framing**: Keep original aspect ratio or symmetrically pad the border to `1:1`, `4:5`, `5:4`, `3:4`, `4:3`, `2:3`, `3:2`, `16:9`, or `9:16` without ever shrinking below your minimum border thickness.
-- **Border color**: Presets (White `#FFFFFF`, Warm White `#F8F6F0`, Off-White `#F2F2F2`, Light Gray `#D9D9D9`, Dark Gray `#262626`, Black `#000000`) plus any 3- or 6-digit custom hex color.
+- **Interactive Live Preview Window**:
+  - Real-time rendering of borders, aspect-ratio framing, and text/logo watermarks using the exact export rendering engine.
+  - Batch navigation (`Prev` / `Next`) across real Capture One exports, or sample photo orientation switcher + custom photo loader in Preferences.
+  - Backdrop switcher (`Dark`, `Mid Gray`, `Checker`), `Fit` / `50%`–`200%` zoom (`Ctrl+Wheel`), live pixel-accurate output dimension readout, and one-click `Save tweaks as default settings`.
+- **Border sizing & aspect-ratio framing**:
+  - Uniform border or independent Top / Bottom / Left / Right margins (e.g., gallery/Polaroid mats) in `% of Long Edge`, `% of Short Edge`, or exact `Pixels (px)`.
+  - Optional symmetric aspect-ratio padding to `1:1`, `4:5`, `5:4`, `3:4`, `4:3`, `2:3`, `3:2`, `16:9`, or `9:16`.
+  - Preset colors (White, Warm White, Off-White, Light Gray, Dark Gray, Black) plus any 3- or 6-digit custom hex color.
+- **Text & Image Watermarks**:
+  - Place watermarks **On Photo**, across the **Full Canvas**, or vertically centered inside the **Bottom Border Mat** or **Top Border Mat** with a 9-point anchor grid.
+  - **Text watermarks**: Custom font family, Bold/Italic, proportional sizing, custom hex color, optional subtle drop shadow, opacity, margin, rotation, and dynamic `{year}` / `{filename}` tokens.
+  - **Image/Logo watermarks**: PNG (with alpha transparency), TIFF, JPEG, or BMP logos with proportional width scaling, opacity, margin, and rotation.
 - **Lossless pixel compositing**: Copies the original image pixels untouched into the bordered canvas using Windows Imaging Component (WIC), preserving 16-bit TIFF (`Rgb48`), ICC color profiles, DPI, EXIF orientation, and metadata.
-- **Format & quality**: Matches Capture One's exported format (JPEG, PNG, TIFF) with configurable JPEG quality (1–100, default 95). For zero double-compression, select TIFF or PNG in Capture One's Format tab.
 
 ## Build, Test, Install & Package
 

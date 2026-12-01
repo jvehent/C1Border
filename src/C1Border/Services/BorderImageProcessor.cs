@@ -8,6 +8,24 @@ using C1Border.Models;
 
 namespace C1Border.Services
 {
+    public sealed class PreviewProxyImage
+    {
+        public string SourcePath { get; }
+        public string DisplayName { get; }
+        public BitmapSource PreviewBitmap { get; }
+        public int OriginalWidth { get; }
+        public int OriginalHeight { get; }
+
+        public PreviewProxyImage(string sourcePath, string displayName, BitmapSource previewBitmap, int originalWidth, int originalHeight)
+        {
+            SourcePath = sourcePath;
+            DisplayName = displayName;
+            PreviewBitmap = previewBitmap;
+            OriginalWidth = originalWidth;
+            OriginalHeight = originalHeight;
+        }
+    }
+
     public static class BorderImageProcessor
     {
         private static readonly HashSet<string> SupportedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -31,6 +49,117 @@ namespace C1Border.Services
                 ? extWithoutDot
                 : "." + extWithoutDot;
             return SupportedExtensions.Contains(normalized);
+        }
+
+        public static PreviewProxyImage LoadPreviewProxy(string inputPath, int maxLongEdge = 1280)
+        {
+            if (string.IsNullOrWhiteSpace(inputPath))
+                throw new ArgumentNullException(nameof(inputPath));
+            if (!File.Exists(inputPath))
+                throw new FileNotFoundException("Preview image file was not found.", inputPath);
+
+            byte[] inputBytes = File.ReadAllBytes(inputPath);
+            BitmapSource oriented;
+
+            using (var ms = new MemoryStream(inputBytes, writable: false))
+            {
+                var decoder = BitmapDecoder.Create(
+                    ms,
+                    BitmapCreateOptions.None,
+                    BitmapCacheOption.OnLoad);
+
+                if (decoder.Frames.Count == 0)
+                    throw new InvalidOperationException($"Image file '{inputPath}' contains no frames.");
+
+                var frame = decoder.Frames[0];
+                BitmapMetadata meta = null;
+                if (frame.Metadata is BitmapMetadata rawMeta)
+                {
+                    try { meta = rawMeta.Clone() as BitmapMetadata; }
+                    catch { meta = null; }
+                }
+
+                oriented = ApplyExifOrientationIfNeeded(frame, meta);
+            }
+
+            int origW = oriented.PixelWidth;
+            int origH = oriented.PixelHeight;
+
+            BitmapSource working = oriented;
+            int longEdge = Math.Max(origW, origH);
+            if (maxLongEdge > 0 && longEdge > maxLongEdge)
+            {
+                double scale = maxLongEdge / (double)longEdge;
+                var scaled = new TransformedBitmap(working, new ScaleTransform(scale, scale));
+                scaled.Freeze();
+                working = scaled;
+            }
+
+            if (working.Format != PixelFormats.Bgr24)
+            {
+                var conv = new FormatConvertedBitmap(working, PixelFormats.Bgr24, null, 0);
+                conv.Freeze();
+                working = conv;
+            }
+            else if (!working.IsFrozen)
+            {
+                working.Freeze();
+            }
+
+            return new PreviewProxyImage(
+                inputPath,
+                Path.GetFileNameWithoutExtension(inputPath),
+                working,
+                origW,
+                origH);
+        }
+
+        public static BitmapSource RenderPreview(
+            BitmapSource previewSource,
+            int originalWidth,
+            int originalHeight,
+            BorderOptions options,
+            string sourceFileNameWithoutExtension,
+            out BorderInsets realInsets)
+        {
+            if (previewSource == null)
+                throw new ArgumentNullException(nameof(previewSource));
+            if (options == null)
+                throw new ArgumentNullException(nameof(options));
+
+            int origW = originalWidth > 0 ? originalWidth : previewSource.PixelWidth;
+            int origH = originalHeight > 0 ? originalHeight : previewSource.PixelHeight;
+
+            realInsets = BorderGeometry.Calculate(origW, origH, options);
+
+            double scaleX = previewSource.PixelWidth / (double)origW;
+            double scaleY = previewSource.PixelHeight / (double)origH;
+
+            int pTop = ScaleInset(realInsets.Top, scaleY);
+            int pBottom = ScaleInset(realInsets.Bottom, scaleY);
+            int pLeft = ScaleInset(realInsets.Left, scaleX);
+            int pRight = ScaleInset(realInsets.Right, scaleX);
+
+            var scaledInsets = new BorderInsets(
+                previewSource.PixelWidth,
+                previewSource.PixelHeight,
+                pTop,
+                pBottom,
+                pLeft,
+                pRight);
+
+            var borderColor = options.ResolveBorderColor();
+            bool unusedPreserve;
+            var workingSource = PreparePixelFormat(previewSource, borderColor, options, out unusedPreserve);
+
+            return CompositeBorderAndWatermark(
+                workingSource,
+                scaledInsets,
+                borderColor,
+                options,
+                sourceFileNameWithoutExtension,
+                96.0,
+                96.0);
         }
 
         public static void AddBorder(string inputPath, string outputPath, BorderOptions options)
@@ -100,8 +229,8 @@ namespace C1Border.Services
 
             var insets = BorderGeometry.Calculate(sourceBitmap.PixelWidth, sourceBitmap.PixelHeight, options);
 
-            // Zero border fast path: avoid unnecessary re-encoding
-            if (insets.IsZero)
+            // Zero border AND no watermark fast path: avoid unnecessary re-encoding
+            if (insets.IsZero && !options.HasActiveWatermark)
             {
                 if (!PathsEqual(inputPath, outputPath))
                 {
@@ -112,11 +241,19 @@ namespace C1Border.Services
 
             var borderColor = options.ResolveBorderColor();
             bool preserveColorContexts;
-            var workingSource = PreparePixelFormat(sourceBitmap, borderColor, out preserveColorContexts);
+            var workingSource = PreparePixelFormat(sourceBitmap, borderColor, options, out preserveColorContexts);
             if (!preserveColorContexts)
                 colorContexts = null;
 
-            var borderedSource = CompositeBorder(workingSource, insets, borderColor, dpiX, dpiY);
+            string sourceBaseName = Path.GetFileNameWithoutExtension(inputPath);
+            var borderedSource = CompositeBorderAndWatermark(
+                workingSource,
+                insets,
+                borderColor,
+                options,
+                sourceBaseName,
+                dpiX,
+                dpiY);
 
             SaveImageAtomically(
                 outputPath,
@@ -128,13 +265,23 @@ namespace C1Border.Services
                 sourceTiffCompression);
         }
 
+        private static int ScaleInset(int realInset, double scale)
+        {
+            if (realInset <= 0)
+                return 0;
+            int scaled = (int)Math.Round(realInset * scale, MidpointRounding.AwayFromZero);
+            return Math.Max(1, scaled);
+        }
+
         private static BitmapSource PreparePixelFormat(
             BitmapSource source,
             RgbColor borderColor,
+            BorderOptions options,
             out bool preserveColorContexts)
         {
             var fmt = source.Format;
             bool isNeutralBorder = borderColor.R == borderColor.G && borderColor.G == borderColor.B;
+            bool isChromaticWatermark = WatermarkRenderer.IsChromaticWatermark(options);
 
             // Keep native RGB/RGBA 8-bit and 16-bit formats untouched
             if (fmt == PixelFormats.Bgr24 ||
@@ -150,14 +297,14 @@ namespace C1Border.Services
                 return source;
             }
 
-            // Keep native Grayscale when border is also neutral gray/white/black
-            if ((fmt == PixelFormats.Gray8 || fmt == PixelFormats.Gray16) && isNeutralBorder)
+            // Keep native Grayscale when both border and watermark are neutral
+            if ((fmt == PixelFormats.Gray8 || fmt == PixelFormats.Gray16) && isNeutralBorder && !isChromaticWatermark)
             {
                 preserveColorContexts = true;
                 return source;
             }
 
-            // Convert Grayscale + chromatic border OR exotic formats (Indexed, CMYK, Float, etc.) to RGB
+            // Convert Grayscale + chromatic border/watermark OR exotic formats (Indexed, CMYK, Float, etc.) to RGB
             var targetFormat = (fmt == PixelFormats.Gray16 || fmt.BitsPerPixel > 32)
                 ? PixelFormats.Rgb48
                 : PixelFormats.Bgr24;
@@ -170,10 +317,12 @@ namespace C1Border.Services
             return converted;
         }
 
-        private static BitmapSource CompositeBorder(
+        private static BitmapSource CompositeBorderAndWatermark(
             BitmapSource source,
             BorderInsets insets,
             RgbColor borderColor,
+            BorderOptions options,
+            string sourceFileNameWithoutExtension,
             double dpiX,
             double dpiY)
         {
@@ -192,45 +341,62 @@ namespace C1Border.Services
             byte[] srcPixels = new byte[checked(srcStride * srcHeight)];
             source.CopyPixels(srcPixels, srcStride, 0);
 
-            byte[] dstPixels = new byte[checked(dstStride * dstHeight)];
-
-            // Build one solid border row and replicate it cleanly
-            byte[] borderRow = new byte[dstStride];
-            for (int x = 0; x < dstWidth; x++)
+            byte[] dstPixels;
+            if (insets.IsZero)
             {
-                Buffer.BlockCopy(borderPixel, 0, borderRow, x * bytesPerPixel, bytesPerPixel);
+                dstPixels = srcPixels;
+            }
+            else
+            {
+                dstPixels = new byte[checked(dstStride * dstHeight)];
+
+                // Build one solid border row and replicate it cleanly
+                byte[] borderRow = new byte[dstStride];
+                for (int x = 0; x < dstWidth; x++)
+                {
+                    Buffer.BlockCopy(borderPixel, 0, borderRow, x * bytesPerPixel, bytesPerPixel);
+                }
+
+                // Top border rows
+                for (int y = 0; y < insets.Top; y++)
+                {
+                    Buffer.BlockCopy(borderRow, 0, dstPixels, y * dstStride, dstStride);
+                }
+
+                // Bottom border rows
+                int bottomStartRow = insets.Top + srcHeight;
+                for (int y = bottomStartRow; y < dstHeight; y++)
+                {
+                    Buffer.BlockCopy(borderRow, 0, dstPixels, y * dstStride, dstStride);
+                }
+
+                // Middle rows: left border + original image pixels (exact copy) + right border
+                int leftBytes = insets.Left * bytesPerPixel;
+                int rightBytes = insets.Right * bytesPerPixel;
+                int rightOffset = leftBytes + srcStride;
+
+                for (int y = 0; y < srcHeight; y++)
+                {
+                    int dstRowOffset = (insets.Top + y) * dstStride;
+                    int srcRowOffset = y * srcStride;
+
+                    if (leftBytes > 0)
+                        Buffer.BlockCopy(borderRow, 0, dstPixels, dstRowOffset, leftBytes);
+
+                    Buffer.BlockCopy(srcPixels, srcRowOffset, dstPixels, dstRowOffset + leftBytes, srcStride);
+
+                    if (rightBytes > 0)
+                        Buffer.BlockCopy(borderRow, 0, dstPixels, dstRowOffset + rightOffset, rightBytes);
+                }
             }
 
-            // Top border rows
-            for (int y = 0; y < insets.Top; y++)
+            if (options != null && options.HasActiveWatermark)
             {
-                Buffer.BlockCopy(borderRow, 0, dstPixels, y * dstStride, dstStride);
-            }
-
-            // Bottom border rows
-            int bottomStartRow = insets.Top + srcHeight;
-            for (int y = bottomStartRow; y < dstHeight; y++)
-            {
-                Buffer.BlockCopy(borderRow, 0, dstPixels, y * dstStride, dstStride);
-            }
-
-            // Middle rows: left border + original image pixels (exact copy) + right border
-            int leftBytes = insets.Left * bytesPerPixel;
-            int rightBytes = insets.Right * bytesPerPixel;
-            int rightOffset = leftBytes + srcStride;
-
-            for (int y = 0; y < srcHeight; y++)
-            {
-                int dstRowOffset = (insets.Top + y) * dstStride;
-                int srcRowOffset = y * srcStride;
-
-                if (leftBytes > 0)
-                    Buffer.BlockCopy(borderRow, 0, dstPixels, dstRowOffset, leftBytes);
-
-                Buffer.BlockCopy(srcPixels, srcRowOffset, dstPixels, dstRowOffset + leftBytes, srcStride);
-
-                if (rightBytes > 0)
-                    Buffer.BlockCopy(borderRow, 0, dstPixels, dstRowOffset + rightOffset, rightBytes);
+                var patch = WatermarkRenderer.RenderOverlayPatch(insets, options, sourceFileNameWithoutExtension);
+                if (!patch.IsEmpty)
+                {
+                    WatermarkRenderer.BlendPatchOntoBuffer(dstPixels, dstWidth, dstHeight, dstStride, format, patch);
+                }
             }
 
             var result = BitmapSource.Create(

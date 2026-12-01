@@ -47,6 +47,7 @@ namespace C1Border.Services
                     if (root == null)
                         return defaults;
 
+                    // Border
                     defaults.ModeId = ReadString(root, SettingsKeys.BorderMode, defaults.ModeId);
                     defaults.UnitId = ReadString(root, SettingsKeys.BorderUnit, defaults.UnitId);
                     defaults.UniformThickness = ReadDouble(root, SettingsKeys.UniformThickness, defaults.UniformThickness);
@@ -57,6 +58,26 @@ namespace C1Border.Services
                     defaults.TargetAspectRatio = ReadString(root, SettingsKeys.TargetAspectRatio, defaults.TargetAspectRatio);
                     defaults.ColorPreset = ReadString(root, SettingsKeys.ColorPreset, defaults.ColorPreset);
                     defaults.CustomHexColor = ReadString(root, SettingsKeys.CustomHexColor, defaults.CustomHexColor);
+
+                    // Watermark
+                    defaults.WatermarkModeId = ReadString(root, SettingsKeys.WatermarkMode, defaults.WatermarkModeId);
+                    defaults.WatermarkTargetId = ReadString(root, SettingsKeys.WatermarkTarget, defaults.WatermarkTargetId);
+                    defaults.WatermarkPositionId = ReadString(root, SettingsKeys.WatermarkPosition, defaults.WatermarkPositionId);
+                    defaults.WatermarkText = ReadString(root, SettingsKeys.WatermarkText, defaults.WatermarkText);
+                    defaults.WatermarkFontFamily = ReadString(root, SettingsKeys.WatermarkFontFamily, defaults.WatermarkFontFamily);
+                    defaults.WatermarkFontBold = ReadBool(root, SettingsKeys.WatermarkFontBold, defaults.WatermarkFontBold);
+                    defaults.WatermarkFontItalic = ReadBool(root, SettingsKeys.WatermarkFontItalic, defaults.WatermarkFontItalic);
+                    defaults.WatermarkTextSize = ReadDouble(root, SettingsKeys.WatermarkTextSize, defaults.WatermarkTextSize);
+                    defaults.WatermarkTextColor = ReadString(root, SettingsKeys.WatermarkTextColor, defaults.WatermarkTextColor);
+                    defaults.WatermarkDropShadow = ReadBool(root, SettingsKeys.WatermarkDropShadow, defaults.WatermarkDropShadow);
+                    defaults.WatermarkImagePath = ReadString(root, SettingsKeys.WatermarkImagePath, defaults.WatermarkImagePath);
+                    defaults.WatermarkImageScale = ReadDouble(root, SettingsKeys.WatermarkImageScale, defaults.WatermarkImageScale);
+                    defaults.WatermarkOpacity = ReadDouble(root, SettingsKeys.WatermarkOpacity, defaults.WatermarkOpacity);
+                    defaults.WatermarkMargin = ReadDouble(root, SettingsKeys.WatermarkMargin, defaults.WatermarkMargin);
+                    defaults.WatermarkRotation = ReadDouble(root, SettingsKeys.WatermarkRotation, defaults.WatermarkRotation);
+
+                    // Preview & Output
+                    defaults.ShowPreviewBeforeExport = ReadBool(root, SettingsKeys.ShowPreviewBeforeExport, defaults.ShowPreviewBeforeExport);
                     defaults.OutputFolder = ReadString(root, SettingsKeys.OutputFolder, defaults.OutputFolder);
                     defaults.FilenameSuffix = ReadString(root, SettingsKeys.FilenameSuffix, defaults.FilenameSuffix);
                     defaults.OverwriteExisting = ReadBool(root, SettingsKeys.OverwriteExisting, defaults.OverwriteExisting);
@@ -85,6 +106,7 @@ namespace C1Border.Services
                 var doc = new XDocument(
                     new XDeclaration("1.0", "utf-8", "yes"),
                     new XElement("C1BorderSettings",
+                        // Border
                         new XElement(SettingsKeys.BorderMode, options.ModeId),
                         new XElement(SettingsKeys.BorderUnit, options.UnitId),
                         new XElement(SettingsKeys.UniformThickness, BorderOptions.FormatNumber(options.UniformThickness)),
@@ -95,6 +117,26 @@ namespace C1Border.Services
                         new XElement(SettingsKeys.TargetAspectRatio, options.TargetAspectRatio ?? SettingsKeys.AspectKeep),
                         new XElement(SettingsKeys.ColorPreset, options.ColorPreset ?? SettingsKeys.ColorWhite),
                         new XElement(SettingsKeys.CustomHexColor, options.CustomHexColor ?? "#FFFFFF"),
+
+                        // Watermark
+                        new XElement(SettingsKeys.WatermarkMode, options.WatermarkModeId),
+                        new XElement(SettingsKeys.WatermarkTarget, options.WatermarkTargetId),
+                        new XElement(SettingsKeys.WatermarkPosition, options.WatermarkPositionId),
+                        new XElement(SettingsKeys.WatermarkText, options.WatermarkText ?? ""),
+                        new XElement(SettingsKeys.WatermarkFontFamily, options.WatermarkFontFamily ?? "Segoe UI"),
+                        new XElement(SettingsKeys.WatermarkFontBold, options.WatermarkFontBold ? "true" : "false"),
+                        new XElement(SettingsKeys.WatermarkFontItalic, options.WatermarkFontItalic ? "true" : "false"),
+                        new XElement(SettingsKeys.WatermarkTextSize, BorderOptions.FormatNumber(options.WatermarkTextSize)),
+                        new XElement(SettingsKeys.WatermarkTextColor, options.WatermarkTextColor ?? "#FFFFFF"),
+                        new XElement(SettingsKeys.WatermarkDropShadow, options.WatermarkDropShadow ? "true" : "false"),
+                        new XElement(SettingsKeys.WatermarkImagePath, options.WatermarkImagePath ?? ""),
+                        new XElement(SettingsKeys.WatermarkImageScale, BorderOptions.FormatNumber(options.WatermarkImageScale)),
+                        new XElement(SettingsKeys.WatermarkOpacity, BorderOptions.FormatNumber(options.WatermarkOpacity)),
+                        new XElement(SettingsKeys.WatermarkMargin, BorderOptions.FormatNumber(options.WatermarkMargin)),
+                        new XElement(SettingsKeys.WatermarkRotation, BorderOptions.FormatNumber(options.WatermarkRotation)),
+
+                        // Preview & Output
+                        new XElement(SettingsKeys.ShowPreviewBeforeExport, options.ShowPreviewBeforeExport ? "true" : "false"),
                         new XElement(SettingsKeys.OutputFolder, options.OutputFolder ?? ""),
                         new XElement(SettingsKeys.FilenameSuffix, options.FilenameSuffix ?? ""),
                         new XElement(SettingsKeys.OverwriteExisting, options.OverwriteExisting ? "true" : "false"),
